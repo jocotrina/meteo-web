@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meteo Vallfogona</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;800&family=Red+Hat+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: sobri, de consulta ràpida, com un quadre d'estació meteorològica
+   IDEA: dos termòmetres de paret — un de temperatura, un pluviòmetre acumulat
+   PICTURE: dos eixos verticals amb una columna per any, el dia triat sobre l'eix
+   COLOUR and TYPE: fons marí #0b1433, un color per any; Red Hat Display + Text
+   LAYOUT: capçalera amb data i selector, xifres clau, dos gràfics de costat, notes */
+:root{--bg:#0b1433;--panel:#111c44;--ink:#eef1fb;--mute:#9aa6cf;--line:#2a3766;--acc:#f7e463}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font:800 clamp(30px,5vw,46px)/1.05 "Red Hat Display",sans-serif;margin:0 0 6px;text-wrap:balance}
+.sub{color:var(--mute);margin:0}
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+button,input[type=date]{font:600 16px "Red Hat Text",sans-serif;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:0 14px;color-scheme:dark}
+button{cursor:pointer}button:hover{border-color:var(--mute)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#avui[aria-pressed=true]{background:var(--acc);color:#0b1433;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.card h2{font:800 22px/1.1 "Red Hat Display",sans-serif;margin:0}
+.kpi{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0 6px}
+.kpi div{white-space:nowrap}.kpi b{font:800 30px/1.1 "Red Hat Display",sans-serif;display:block}
+.kpi span{color:var(--mute);font-size:14px}
+.fig{position:relative;min-height:380px;margin-top:8px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.note{color:var(--mute);font-size:14px;margin:8px 0 0}
+.peu{color:var(--mute);font-size:14px}.peu li{margin:4px 0}
+#estat{color:var(--mute);font-size:14px;margin-top:10px;min-height:1.5em}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:0">
+  <h1 id="titol">Vallfogona de Ripollès</h1>
+  <p class="sub" id="subtitol">Temperatura i pluja comparades amb el mateix dia d'altres anys</p>
+  <div class="ctl">
+    <button id="ant" aria-label="Dia anterior">←</button>
+    <input type="date" id="data" aria-label="Dia">
+    <button id="seg" aria-label="Dia següent">→</button>
+    <button id="avui" aria-pressed="true">Avui</button>
+  </div>
+  <div id="estat">Carregant dades…</div>
+</header>
+<main class="band" style="padding-top:0">
+  <div class="grid">
+    <section class="card">
+      <h2>Temperatura del dia</h2>
+      <div class="kpi" id="kt"></div>
+      <div class="fig"><svg id="gt" role="img" aria-label="Mínima i màxima del mateix dia a cada any"></svg></div>
+      <p class="note" id="nt"></p>
+    </section>
+    <section class="card">
+      <h2>Pluja des de l'1 de gener</h2>
+      <div class="kpi" id="kp"></div>
+      <div class="fig"><svg id="gp" role="img" aria-label="Pluja acumulada de l'any fins al mateix dia a cada any"></svg></div>
+      <p class="note" id="np"></p>
+    </section>
+  </div>
+  <ul class="peu">
+    <li>Dades d'una estació Ecowitt WS2900 a Vallfogona de Ripollès. Història diària des del 4/8/2022 (EasyWeatherPro); des del 30/11/2026, dades horàries del Home Assistant de casa.</li>
+    <li>Falten alguns dies (sobretot del 21/9 al 8/10/2024): aquell any no surt al termòmetre. La pluja d'aquells dies sí que hi és, perquè surt del comptador acumulat de l'estació.</li>
+    <li>El 2022 no surt a la pluja perquè les dades comencen a l'agost. El 29 de febrer es compara amb el 28.</li>
+    <li>El dia d'avui és parcial: la mínima i la màxima són les que porta, amb una hora de retard aproximadament.</li>
+  </ul>
+</main>
+<script>
+{
+const COLORS=['#4fc1c6','#f7e463','#e8452c','#9b8cff','#7bd389','#ff9f43','#ff6fb5','#5aa9ff'];
+const colorOf=y=>COLORS[(y-2022)%COLORS.length];
+const $=id=>document.getElementById(id);
+const fmt=(v,d=1)=>v==null||isNaN(v)?'–':v.toFixed(d).replace('.',',');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MESOS=['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'];
+const DIES=['diumenge','dilluns','dimarts','dimecres','dijous','divendres','dissabte'];
+const ymd=d=>d.toISOString().slice(0,10);
+function todayMadrid(){const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Madrid',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());return p}
+function addDays(s,n){const d=new Date(s+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return ymd(d)}
+function llarg(s){const d=new Date(s+'T12:00:00Z');const m=MESOS[d.getUTCMonth()];return `${DIES[d.getUTCDay()]} ${d.getUTCDate()} ${/^[aeiouà]/.test(m)?"d'":'de '}${m} de ${d.getUTCFullYear()}`}
+
+const days=new Map(); let dates=[]; let firstDate='', lastDate='', lastHour=null, TODAY=todayMadrid(), sel=TODAY;
+
+function parseCSV(txt){const L=txt.trim().split(/\r?\n/);const h=L[0].split(',');return L.slice(1).map(l=>{const v=l.split(',');const o={};h.forEach((k,i)=>o[k]=v[i]);return o})}
+const num=v=>v===''||v==null?null:+v;
+
+async function load(){
+  const hr=await fetch('historia.json?t='+Date.now());
+  if(!hr.ok)throw new Error('No s\'ha pogut llegir historia.json');
+  const h=await hr.json();
+  for(const [d,mn,mx,av,c] of h.dies)days.set(d,{mn,mx,av,c});
+  const histEnd=h.dies[h.dies.length-1][0]; let cnt=h.dies[h.dies.length-1][4];
+  // mesos de dades horàries: des del 2026-11 fins al mes actual
+  const months=[];let [y,m]=[2026,11];const [ty,tm]=TODAY.split('-').map(Number);
+  while(y<ty||(y===ty&&m<=tm)){months.push(`${y}-${String(m).padStart(2,'0')}`);m++;if(m>12){m=1;y++}}
+  const res=await Promise.allSettled(months.map(mm=>fetch(`dades/hores/${mm}.csv?t=${Date.now()}`).then(r=>r.ok?r.text():'')));
+  const rows=[];res.forEach(r=>{if(r.status==='fulfilled'&&r.value)rows.push(...parseCSV(r.value))});
+  rows.sort((a,b)=>a.hora_inici<b.hora_inici?-1:1);
+  const byDay=new Map();
+  for(const r of rows){const d=r.hora_inici.slice(0,10);if(d<=histEnd)continue;
+    let o=byDay.get(d);if(!o){o={mn:null,mx:null,s:0,n:0,rain:0};byDay.set(d,o)}
+    const mn=num(r.temp_ext_min),mx=num(r.temp_ext_max),av=num(r.temp_ext_mitjana),p=num(r.pluja_mm);
+    if(mn!=null)o.mn=o.mn==null?mn:Math.min(o.mn,mn);
+    if(mx!=null)o.mx=o.mx==null?mx:Math.max(o.mx,mx);
+    if(av!=null){o.s+=av;o.n++}
+    if(p!=null)o.rain+=p;
+    if(av!=null)lastHour={t:r.hora_inici,v:av};
+  }
+  for(const d of [...byDay.keys()].sort()){const o=byDay.get(d);cnt+=o.rain;days.set(d,{mn:o.mn,mx:o.mx,av:o.n?o.s/o.n:null,c:cnt})}
+  dates=[...days.keys()].sort();firstDate=dates[0];lastDate=dates[dates.length-1];
+}
+function cumAt(d){let lo=0,hi=dates.length-1,r=-1;while(lo<=hi){const m=(lo+hi)>>1;if(dates[m]<=d){r=m;lo=m+1}else hi=m-1}return r<0?null:days.get(dates[r]).c}
+function sameDay(y,md){let k=`${y}-${md}`;if(md==='02-29'&&!days.has(k))k=`${y}-02-28`;return k}
+
+function niceStep(span,n){const raw=span/n,p=10**Math.floor(Math.log10(raw)),f=raw/p;return (f<1.5?1:f<3?2:f<7?5:10)*p}
+
+function chart(svg,{items,unit,lo,hi,mode}){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const small=W<420,padT=26,padB=34,ax=small?44:54;
+  const span=hi-lo||1,step=niceStep(span,small?4:6);
+  const y0=Math.floor(lo/step)*step,y1=Math.ceil(hi/step)*step;
+  const Y=v=>padT+(H-padT-padB)*(1-(v-y0)/(y1-y0));
+  let s='';
+  for(let v=y0;v<=y1+1e-9;v+=step){const y=Y(v);s+=`<line x1="${ax}" x2="${W}" y1="${y}" y2="${y}" stroke="#2a3766" stroke-width="1"/><text x="${ax-10}" y="${y+4}" text-anchor="end" fill="#9aa6cf" font-size="12">${esc(fmt(v,step<1?1:0))}${unit==='°'?'°':''}</text>`}
+  s+=`<line x1="${ax}" x2="${ax}" y1="${padT-8}" y2="${H-padB}" stroke="#eef1fb" stroke-width="2"/>`;
+  const others=items.filter(i=>!i.sel),me=items.find(i=>i.sel);
+  const x0=ax+(small?34:48),colW=Math.max(34,Math.min(90,(W-x0-10)/Math.max(1,others.length)));
+  others.forEach((it,i)=>{const cx=x0+colW*i+colW/2,c=colorOf(it.y);
+    if(mode==='range'){const yt=Y(it.mx),yb=Y(it.mn);
+      s+=`<line x1="${ax}" x2="${cx+8}" y1="${yt}" y2="${yt}" stroke="${c}" stroke-opacity=".55" stroke-dasharray="3 3"/><line x1="${ax}" x2="${cx+8}" y1="${yb}" y2="${yb}" stroke="${c}" stroke-opacity=".55" stroke-dasharray="3 3"/>`;
+      s+=`<rect x="${cx-4}" y="${yt}" width="8" height="${Math.max(2,yb-yt)}" rx="4" fill="${c}"/>`;
+      s+=`<text x="${cx}" y="${yt-7}" text-anchor="middle" fill="${c}" font-size="12" font-weight="600">${esc(fmt(it.mx))}</text><text x="${cx}" y="${yb+16}" text-anchor="middle" fill="${c}" font-size="12" font-weight="600">${esc(fmt(it.mn))}</text>`;
+    }else{const yv=Y(it.v);
+      s+=`<line x1="${ax}" x2="${cx+12}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-width="2"/><text x="${cx}" y="${yv-7}" text-anchor="middle" fill="${c}" font-size="12" font-weight="600">${esc(fmt(it.v,0))}</text>`}
+    s+=`<text x="${cx}" y="${H-10}" text-anchor="middle" fill="${c}" font-size="13" font-weight="600">${it.y}</text>`});
+  if(me){const c=colorOf(me.y);
+    const yt=mode==='range'?Y(me.mx):Y(me.v),yb=mode==='range'?Y(me.mn):Y(y0>0?y0:0);
+    s+=`<rect x="${ax-10}" y="${yt}" width="20" height="${Math.max(3,yb-yt)}" rx="4" fill="${c}" stroke="#eef1fb" stroke-width="2"/>`;
+    if(me.now!=null){const yn=Y(me.now);s+=`<circle cx="${ax}" cy="${yn}" r="6" fill="#0b1433" stroke="#eef1fb" stroke-width="2.5"/>`}
+    s+=`<text x="${ax}" y="${H-10}" text-anchor="middle" fill="#eef1fb" font-size="13" font-weight="800">${me.y}</text>`}
+  svg.innerHTML=s;
+}
+
+let last={};
+function render(){
+  const md=sel.slice(5),sy=+sel.slice(0,4),isToday=sel===TODAY;
+  $('data').value=sel;$('avui').setAttribute('aria-pressed',isToday);
+  $('subtitol').textContent=(isToday?'Avui, ':'')+llarg(sel)+' — comparat amb el mateix dia dels altres anys';
+  $('ant').disabled=sel<=firstDate;$('seg').disabled=sel>=TODAY;
+  const yMin=+firstDate.slice(0,4),yMax=+lastDate.slice(0,4);
+  // temperatura
+  const ti=[],missing=[];
+  for(let y=yMin;y<=yMax;y++){const k=sameDay(y,md);const d=days.get(k);
+    if(d&&d.mn!=null&&d.mx!=null)ti.push({y,mn:d.mn,mx:d.mx,sel:y===sy,now:y===sy&&isToday&&lastHour&&lastHour.t.slice(0,10)===sel?lastHour.v:null});
+    else if(k>=firstDate&&k<=lastDate)missing.push(y)}
+  const me=ti.find(i=>i.sel),oth=ti.filter(i=>!i.sel);
+  const kt=$('kt');
+  if(me){const avgMx=oth.length?oth.reduce((a,i)=>a+i.mx,0)/oth.length:null;
+    kt.innerHTML=`<div><b>${esc(fmt(me.mn))}°</b><span>mínima</span></div><div><b>${esc(fmt(me.mx))}°</b><span>màxima</span></div>`+
+      (me.now!=null?`<div><b>${esc(fmt(me.now))}°</b><span>a les ${esc(lastHour.t.slice(11,16))}</span></div>`:'')+
+      (avgMx!=null?`<div><b>${me.mx-avgMx>=0?'+':''}${esc(fmt(me.mx-avgMx))}°</b><span>màxima vs. altres anys</span></div>`:'');
+  }else kt.innerHTML=`<div><span>No hi ha dades d'aquest dia.</span></div>`;
+  $('nt').textContent=(missing.length?`Sense dades aquest dia: ${missing.join(', ')}. `:'')+(isToday&&me?'Avui encara no ha acabat.':'');
+  const tvals=ti.flatMap(i=>[i.mn,i.mx].concat(i.now!=null?[i.now]:[]));
+  last.t=ti.length?{items:ti,unit:'°',lo:Math.min(...tvals)-1,hi:Math.max(...tvals)+1,mode:'range'}:null;
+  // pluja
+  const pi=[];
+  for(let y=Math.max(yMin,2023);y<=yMax;y++){const k=sameDay(y,md);if(k>lastDate||k<firstDate)continue;
+    const a=cumAt(k),b=cumAt(`${y-1}-12-31`);if(a==null||b==null)continue;pi.push({y,v:Math.max(0,a-b),sel:y===sy})}
+  const pm=pi.find(i=>i.sel),po=pi.filter(i=>!i.sel);
+  const kp=$('kp');
+  if(pm){const avg=po.length?po.reduce((a,i)=>a+i.v,0)/po.length:null;
+    kp.innerHTML=`<div><b>${esc(fmt(pm.v,0))} mm</b><span>fins ${isToday?'avui':'aquest dia'}</span></div>`+
+      (avg!=null?`<div><b>${pm.v-avg>=0?'+':''}${esc(fmt(pm.v-avg,0))} mm</b><span>vs. mitjana d'altres anys (${esc(fmt(avg,0))} mm)</span></div>`:'');
+  }else kp.innerHTML=`<div><span>${sy<2023?'El 2022 no té pluja des de l\'1 de gener.':'No hi ha dades per a aquest dia.'}</span></div>`;
+  const dr=days.get(sameDay(sy,md));
+  $('np').textContent=dr&&dates.indexOf(sel)>0?`Pluja d'aquest dia: ${fmt(Math.max(0,dr.c-cumAt(addDays(sel,-1))),1)} mm.`:'';
+  last.p=pi.length?{items:pi,unit:'mm',lo:0,hi:Math.max(10,...pi.map(i=>i.v))*1.08,mode:'level'}:null;
+  draw();
+}
+function draw(){for(const [k,id] of [['t','gt'],['p','gp']]){const s=$(id);if(last[k])chart(s,last[k]);else s.innerHTML=''}}
+const ro=new ResizeObserver(draw);ro.observe($('gt'));ro.observe($('gp'));
+function go(d){if(!d)return;if(d<firstDate)d=firstDate;if(d>TODAY)d=TODAY;sel=d;render()}
+$('ant').addEventListener('click',()=>go(addDays(sel,-1)));
+$('seg').addEventListener('click',()=>go(addDays(sel,1)));
+$('avui').addEventListener('click',()=>go(TODAY));
+$('data').addEventListener('change',e=>go(e.target.value));
+load().then(()=>{
+  $('data').min=firstDate;$('data').max=TODAY;
+  $('estat').textContent=lastHour?`Última dada: ${llarg(lastHour.t.slice(0,10))} a les ${lastHour.t.slice(11,16)}`:`Última dada: ${llarg(lastDate)} (només història)`;
+  render();
+}).catch(e=>{$('estat').textContent='Error carregant les dades: '+e.message});
+}
+</script>
+</body>
+</html>
