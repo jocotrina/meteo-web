@@ -187,7 +187,7 @@ function render(){
   const kt=$('kt');
   if(me){const key=mode==='dia'?'mx':'av',ref=oth.length?oth.reduce((a,i)=>a+i[key],0)/oth.length:null,dif=ref!=null?me[key]-ref:null;
     kt.innerHTML=`<div><b>${esc(fmt(me.mn))}°</b><span>mínima</span></div><div><b>${esc(fmt(me.mx))}°</b><span>màxima</span></div>`+
-      (me.av!=null?`<div><b>${esc(fmt(me.av))}°</b><span>mitjana${me.prov?' (provisional)':''}</span></div>`:'')+(me.now!=null?`<div><b>${esc(fmt(me.now))}°</b><span>a les ${esc(lastHour.t.slice(11,16))}</span></div>`:'')+
+      (me.av!=null?`<div><b>${esc(fmt(me.av))}°</b><span>mitjana</span></div>`:'')+(me.now!=null?`<div><b>${esc(fmt(me.now))}°</b><span>a les ${esc(lastHour.t.slice(11,16))}</span></div>`:'')+
       (dif!=null?`<div><b>${dif>=0?'+':''}${esc(fmt(dif))}°</b><span>${key==='mx'?'màxima':'mitjana'} vs. altres anys</span></div>`:'');
   }else kt.innerHTML=`<div><span>No hi ha dades ${({dia:"d'aquest dia",mes:"d'aquest mes",any:"d'aquest any"})[mode]}.</span></div>`;
   const per=({dia:'del dia',mes:'del mes',any:"de l'any"})[mode];
