@@ -124,7 +124,7 @@ function chart(svg,{items,unit,lo,hi,mode}){
   let s='';
   for(let v=y0;v<=y1+1e-9;v+=step){const y=Y(v);s+=`<line x1="${ax}" x2="${W}" y1="${y}" y2="${y}" stroke="#2a3766" stroke-width="1"/><text x="${ax-10}" y="${y+4}" text-anchor="end" fill="#9aa6cf" font-size="12">${esc(fmt(v,step<1?1:0))}${unit==='°'?'°':''}</text>`}
   s+=`<line x1="${ax}" x2="${ax}" y1="${padT-8}" y2="${H-padB}" stroke="#eef1fb" stroke-width="2"/>`;
-  const others=items.filter(i=>!i.sel),me=items.find(i=>i.sel);
+  const others=items.filter(i=>!i.sel).sort((a,b)=>b.y-a.y),me=items.find(i=>i.sel);
   const x0=ax+(small?34:48),colW=Math.max(34,Math.min(90,(W-x0-10)/Math.max(1,others.length)));
   others.forEach((it,i)=>{const cx=x0+colW*i+colW/2,c=colorOf(it.y);
     if(mode==='range'){const yt=Y(it.mx),yb=Y(it.mn);
