@@ -28,8 +28,8 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:24px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
 .card h2{font:800 22px/1.1 "Red Hat Display",sans-serif;margin:0}
-.kpi{display:flex;flex-wrap:wrap;gap:6px 22px;margin:12px 0 6px}
-.kpi div{white-space:nowrap}.kpi b{font:800 30px/1.1 "Red Hat Display",sans-serif;display:block}
+.kpi{display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0 6px}
+.kpi div{white-space:nowrap}.kpi b{font:800 clamp(22px,2.4vw,28px)/1.1 "Red Hat Display",sans-serif;display:block}
 .kpi span{color:var(--mute);font-size:14px}
 .fig{position:relative;min-height:380px;margin-top:8px}
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -185,10 +185,10 @@ function render(){
   }
   const me=ti.find(i=>i.sel),oth=ti.filter(i=>!i.sel&&!i.part);
   const kt=$('kt');
-  if(me){const key=mode==='dia'?'mx':'av',ref=oth.length?oth.reduce((a,i)=>a+i[key],0)/oth.length:null,dif=ref!=null?me[key]-ref:null;
+  if(me){const key='av',ref=oth.length?oth.reduce((a,i)=>a+i[key],0)/oth.length:null,dif=ref!=null?me[key]-ref:null;
     kt.innerHTML=`<div><b>${esc(fmt(me.mn))}°</b><span>mínima</span></div><div><b>${esc(fmt(me.mx))}°</b><span>màxima</span></div>`+
       (me.av!=null?`<div><b>${esc(fmt(me.av))}°</b><span>mitjana</span></div>`:'')+(me.now!=null?`<div><b>${esc(fmt(me.now))}°</b><span>a les ${esc(lastHour.t.slice(11,16))}</span></div>`:'')+
-      (dif!=null?`<div><b>${dif>=0?'+':''}${esc(fmt(dif))}°</b><span>${key==='mx'?'màxima':'mitjana'} vs. altres anys</span></div>`:'');
+      (dif!=null?`<div><b>${dif>=0?'+':''}${esc(fmt(dif))}°</b><span>vs. altres anys</span></div>`:'');
   }else kt.innerHTML=`<div><span>No hi ha dades ${({dia:"d'aquest dia",mes:"d'aquest mes",any:"d'aquest any"})[mode]}.</span></div>`;
   const per=({dia:'del dia',mes:'del mes',any:"de l'any"})[mode];
   $('nt').textContent=(mode!=='dia'?`Mínima i màxima absolutes ${per}. `:'')+(ti.some(i=>i.av!=null)?`La línia blanca uneix la temperatura mitjana ${mode==='any'?'':per+' '}de cada any. `:'')+
