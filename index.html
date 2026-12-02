@@ -141,6 +141,9 @@ function chart(svg,{items,unit,lo,hi,mode,sy}){
     const yt=mode==='range'?Y(me.mx):Y(me.v),yb=mode==='range'?Y(me.mn):Y(y0>0?y0:0);
     s+=`<rect x="${ax-10}" y="${yt}" width="20" height="${Math.max(3,yb-yt)}" rx="4" fill="${c}" stroke="#eef1fb" stroke-width="2"/>`;
     if(me.now!=null){const yn=Y(me.now);s+=`<circle cx="${ax}" cy="${yn}" r="6" fill="#0b1433" stroke="#eef1fb" stroke-width="2.5"/>`}}
+  if(mode==='range'){const pts=items.filter(i=>i.av!=null).map(i=>({x:X(i.y),y:Y(i.av),v:i.av,sel:i.sel})).sort((a,b)=>a.x-b.x);
+    if(pts.length>1)s+=`<polyline points="${pts.map(p=>p.x+','+p.y).join(' ')}" fill="none" stroke="#eef1fb" stroke-opacity=".85" stroke-width="1.5"/>`;
+    pts.forEach(p=>{s+=`<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#eef1fb"/>`;if(!p.sel)s+=`<text x="${p.x+8}" y="${p.y+4}" fill="#eef1fb" font-size="11">${esc(fmt(p.v))}</text>`})}
   s+=`<text x="${ax}" y="${H-10}" text-anchor="middle" fill="#eef1fb" font-size="13" font-weight="800">${sy}</text>`;
   svg.innerHTML=s;
 }
@@ -155,16 +158,16 @@ function render(){
   // temperatura
   const ti=[],missing=[];
   for(let y=yMin;y<=yMax;y++){const k=sameDay(y,md);const d=days.get(k);
-    if(d&&d.mn!=null&&d.mx!=null)ti.push({y,mn:d.mn,mx:d.mx,sel:y===sy,now:y===sy&&isToday&&lastHour&&lastHour.t.slice(0,10)===sel?lastHour.v:null});
+    if(d&&d.mn!=null&&d.mx!=null)ti.push({y,mn:d.mn,mx:d.mx,av:d.av,sel:y===sy,now:y===sy&&isToday&&lastHour&&lastHour.t.slice(0,10)===sel?lastHour.v:null});
     else if(k>=firstDate&&k<=lastDate)missing.push(y)}
   const me=ti.find(i=>i.sel),oth=ti.filter(i=>!i.sel);
   const kt=$('kt');
   if(me){const avgMx=oth.length?oth.reduce((a,i)=>a+i.mx,0)/oth.length:null;
     kt.innerHTML=`<div><b>${esc(fmt(me.mn))}°</b><span>mínima</span></div><div><b>${esc(fmt(me.mx))}°</b><span>màxima</span></div>`+
-      (me.now!=null?`<div><b>${esc(fmt(me.now))}°</b><span>a les ${esc(lastHour.t.slice(11,16))}</span></div>`:'')+
+      (me.av!=null?`<div><b>${esc(fmt(me.av))}°</b><span>mitjana${isToday?' (provisional)':''}</span></div>`:'')+(me.now!=null?`<div><b>${esc(fmt(me.now))}°</b><span>a les ${esc(lastHour.t.slice(11,16))}</span></div>`:'')+
       (avgMx!=null?`<div><b>${me.mx-avgMx>=0?'+':''}${esc(fmt(me.mx-avgMx))}°</b><span>màxima vs. altres anys</span></div>`:'');
   }else kt.innerHTML=`<div><span>No hi ha dades d'aquest dia.</span></div>`;
-  $('nt').textContent=(missing.length?`Sense dades aquest dia: ${missing.join(', ')}. `:'')+(isToday&&me?'Avui encara no ha acabat.':'');
+  $('nt').textContent=(ti.some(i=>i.av!=null)?'La línia blanca uneix la temperatura mitjana del dia de cada any. ':'')+(missing.length?`Sense dades aquest dia: ${missing.join(', ')}. `:'')+(isToday&&me?'Avui encara no ha acabat.':'');
   const tvals=ti.flatMap(i=>[i.mn,i.mx].concat(i.now!=null?[i.now]:[]));
   last.t=ti.length?{items:ti,unit:'°',lo:Math.min(...tvals)-1,hi:Math.max(...tvals)+1,mode:'range',sy}:null;
   // pluja
