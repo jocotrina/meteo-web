@@ -61,7 +61,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
       <p class="note" id="nt"></p>
     </section>
     <section class="card">
-      <h2>Pluja des de l'1 de gener</h2>
+      <h2 id="tp">Pluja del dia</h2>
       <div class="kpi" id="kp"></div>
       <div class="fig"><svg id="gp" role="img" aria-label="Pluja acumulada de l'any fins al mateix dia a cada any"></svg></div>
       <p class="note" id="np"></p>
@@ -74,6 +74,7 @@ const COLORS=['#4fc1c6','#f7e463','#e8452c','#9b8cff','#7bd389','#ff9f43','#ff6f
 const colorOf=y=>COLORS[(y-2022)%COLORS.length];
 const $=id=>document.getElementById(id);
 const fmt=(v,d=1)=>v==null||isNaN(v)?'–':v.toFixed(d).replace('.',',');
+const dec=v=>v<10&&v>0?1:0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const MESOS=['gener','febrer','març','abril','maig','juny','juliol','agost','setembre','octubre','novembre','desembre'];
 const DIES=['diumenge','dilluns','dimarts','dimecres','dijous','divendres','dissabte'];
@@ -128,6 +129,14 @@ function chart(svg,{items,unit,lo,hi,mode,sy}){
   const yrs=[...new Set(items.map(i=>i.y).concat([sy]))].sort((a,b)=>b-a);
   const slot=Math.min(110,(W-lw-8)/yrs.length),x0=lw+8+(W-lw-8-slot*yrs.length)/2;
   const X=y=>x0+slot*yrs.indexOf(y)+slot/2,ax=X(sy),side=cx=>cx>ax?1:-1;
+  function bar(cx,w,it,c,isSel){const z=Y(0),yT=Y(it.tot),yD=Y(it.v);let o=isSel?`<rect x="${cx-w/2-1}" y="${Math.min(yT,yD)}" width="${w+2}" height="${z-Math.min(yT,yD)}" fill="#111c44"/>`:'';
+    if(it.tot>it.v)o+=`<rect x="${cx-w/2}" y="${yT}" width="${w}" height="${z-yT}" rx="3" fill="${c}" fill-opacity=".3"/>`;
+    if(it.v>0)o+=`<rect x="${cx-w/2}" y="${yD}" width="${w}" height="${z-yD}" rx="3" fill="${c}"${it.part?' fill-opacity=".55"':''}${isSel?' stroke="#eef1fb" stroke-width="2"':''}/>`;
+    const col=isSel?'#eef1fb':c;
+    if(it.tot>it.v&&yD-yT>=15){o+=`<text x="${cx}" y="${yT-6}" text-anchor="middle" fill="${c}" fill-opacity=".85" font-size="11" paint-order="stroke" stroke="#111c44" stroke-width="4">${esc(fmt(it.tot,dec(it.tot)))}</text>`;
+      o+=`<text x="${cx+w/2+4}" y="${yD+4}" fill="${col}" font-size="12" font-weight="600" paint-order="stroke" stroke="#111c44" stroke-width="4">${esc(fmt(it.v,dec(it.v)))}</text>`}
+    else o+=`<text x="${cx}" y="${Math.min(yT,yD)-6}" text-anchor="middle" fill="${col}" font-size="12" font-weight="600" paint-order="stroke" stroke="#111c44" stroke-width="4">${esc(fmt(it.v,dec(it.v)))}</text>`;
+    return o}
   let s='';
   for(let v=y0;v<=y1+1e-9;v+=step){const y=Y(v);s+=`<line x1="${lw}" x2="${W}" y1="${y}" y2="${y}" stroke="#2a3766" stroke-width="1"/><text x="${lw-6}" y="${y+4}" text-anchor="end" fill="#9aa6cf" font-size="12">${esc(fmt(v,step<1?1:0))}${unit==='°'?'°':''}</text>`}
   s+=`<line x1="${ax}" x2="${ax}" y1="${padT-8}" y2="${H-padB}" stroke="#eef1fb" stroke-width="2"/>`;
@@ -137,10 +146,12 @@ function chart(svg,{items,unit,lo,hi,mode,sy}){
       s+=`<line x1="${ax}" x2="${e}" y1="${yt}" y2="${yt}" stroke="${c}" stroke-opacity=".55" stroke-dasharray="3 3"/><line x1="${ax}" x2="${e}" y1="${yb}" y2="${yb}" stroke="${c}" stroke-opacity=".55" stroke-dasharray="3 3"/>`;
       s+=`<rect x="${cx-4}" y="${yt}" width="8" height="${Math.max(2,yb-yt)}" rx="4" fill="${c}"${it.part?' fill-opacity=".45"':''}/>`;
       s+=`<text x="${cx}" y="${yt-7}" text-anchor="middle" fill="${c}" font-size="12" font-weight="600">${esc(fmt(it.mx))}</text><text x="${cx}" y="${yb+16}" text-anchor="middle" fill="${c}" font-size="12" font-weight="600">${esc(fmt(it.mn))}</text>`;
+    }else if(mode==='bars'){s+=bar(cx,14,it,c,false);
     }else{const yv=Y(it.v);
       s+=`<line x1="${ax}" x2="${cx+side(cx)*12}" y1="${yv}" y2="${yv}" stroke="${c}" stroke-width="2"/><text x="${cx}" y="${yv-7}" text-anchor="middle" fill="${c}" font-size="12" font-weight="600">${esc(fmt(it.v,0))}</text>`}
     s+=`<text x="${cx}" y="${H-yl}" text-anchor="middle" fill="${c}" font-size="13" font-weight="600">${it.y}${it.part?'*':''}</text>`});
-  if(me){const c=colorOf(me.y);
+  if(me&&mode==='bars')s+=bar(ax,22,me,colorOf(me.y),true);
+  else if(me){const c=colorOf(me.y);
     const yt=mode==='range'?Y(me.mx):Y(me.v),yb=mode==='range'?Y(me.mn):Y(y0>0?y0:0);
     s+=`<rect x="${ax-10}" y="${yt}" width="20" height="${Math.max(3,yb-yt)}" rx="4" fill="${c}" stroke="#eef1fb" stroke-width="2"/>`;
     if(me.now!=null){const yn=Y(me.now);s+=`<circle cx="${ax}" cy="${yn}" r="6" fill="#0b1433" stroke="#eef1fb" stroke-width="2.5"/>`}}
@@ -195,19 +206,28 @@ function render(){
     (ti.some(i=>i.part)?'* Dades incompletes (falten dies). ':'')+(missing.length?`Sense dades: ${missing.join(', ')}. `:'')+(me&&me.prov?(mode==='dia'?'Avui encara no ha acabat.':(mode==='mes'?'El mes':"L'any")+' encara no ha acabat.'):'');
   const tvals=ti.flatMap(i=>[i.mn,i.mx].concat(i.now!=null?[i.now]:[]));
   last.t=ti.length?{items:ti,unit:'°',lo:Math.min(...tvals)-1,hi:Math.max(...tvals)+1,mode:'range',sy}:null;
-  // pluja
-  const pi=[];
-  for(let y=Math.max(yMin,2023);y<=yMax;y++){const k=sameDay(y,md);if(k>lastDate||k<firstDate)continue;
-    const a=cumAt(k),b=cumAt(`${y-1}-12-31`);if(a==null||b==null)continue;pi.push({y,v:Math.max(0,a-b),sel:y===sy})}
-  const pm=pi.find(i=>i.sel),po=pi.filter(i=>!i.sel);
-  const kp=$('kp');
-  if(pm){const avg=po.length?po.reduce((a,i)=>a+i.v,0)/po.length:null;
-    kp.innerHTML=`<div><b>${esc(fmt(pm.v,0))} mm</b><span>fins ${isToday?'avui':'aquest dia'}</span></div>`+
-      (avg!=null?`<div><b>${pm.v-avg>=0?'+':''}${esc(fmt(pm.v-avg,0))} mm</b><span>vs. mitjana d'altres anys (${esc(fmt(avg,0))} mm)</span></div>`:'');
-  }else kp.innerHTML=`<div><span>${sy<2023?'El 2022 no té pluja des de l\'1 de gener.':'No hi ha dades per a aquest dia.'}</span></div>`;
-  const dr=days.get(sameDay(sy,md));
-  $('np').textContent=dr&&dates.indexOf(sel)>0?`Pluja d'aquest dia: ${fmt(Math.max(0,dr.c-cumAt(addDays(sel,-1))),1)} mm.`:'';
-  last.p=pi.length?{items:pi,unit:'mm',lo:0,hi:Math.max(10,...pi.map(i=>i.v))*1.08,mode:'level',sy}:null;
+  // pluja: barra clara = total del període, intensa = fins al mateix dia
+  const pi=[],dd=+sel.slice(8,10);
+  for(let y=yMin;y<=yMax;y++){
+    const mm=String(mi+1).padStart(2,'0');let a,b,c;
+    if(mode==='dia'){a=b=c=sameDay(y,md)}
+    else{a=mode==='mes'?`${y}-${mm}-01`:`${y}-01-01`;b=mode==='mes'?`${y}-${mm}-${new Date(Date.UTC(y,mi+1,0)).getUTCDate()}`:`${y}-12-31`;
+      c=mode==='mes'?`${y}-${mm}-${String(Math.min(dd,+b.slice(8))).padStart(2,'0')}`:sameDay(y,md)}
+    if(c>TODAY||c>lastDate)continue;
+    const base=cumAt(addDays(a,-1));if(base==null||addDays(a,-1)<firstDate)continue;
+    const v=Math.max(0,cumAt(c)-base),tot=Math.max(0,cumAt(b<lastDate?b:lastDate)-base);
+    const exp=Math.round((Date.parse(b<TODAY?b:TODAY)-Date.parse(a))/864e5)+1;
+    pi.push({y,v,tot,sel:y===sy,part:agg(a,b).n<exp*0.9})}
+  const pm=pi.find(i=>i.sel),po=pi.filter(i=>!i.sel&&!i.part);
+  const kp=$('kp'),dl=(()=>{const d=new Date(sel+'T12:00:00Z'),m=MESOS[d.getUTCMonth()];return `${d.getUTCDate()} ${/^[aeiouà]/.test(m)?"d'":'de '}${m}`})();
+  $('tp').textContent='Pluja '+({dia:'del dia',mes:'del mes',any:"de l'any"})[mode];
+  if(pm){const avg=po.length?po.reduce((a,i)=>a+i.v,0)/po.length:null,dv=dec(pm.v);
+    kp.innerHTML=`<div><b>${esc(fmt(pm.v,dv))} mm</b><span>${mode==='dia'?(isToday?'avui':'aquest dia'):'fins '+(isToday?'avui':'al '+dl)}</span></div>`+
+      (pm.tot>pm.v+0.05?`<div><b>${esc(fmt(pm.tot,dec(pm.tot)))} mm</b><span>total ${mode==='mes'?'del mes':"de l'any"}</span></div>`:'')+
+      (avg!=null?`<div><b>${pm.v-avg>=0?'+':''}${esc(fmt(pm.v-avg,dec(Math.abs(pm.v-avg))))} mm</b><span>vs. altres anys</span></div>`:'');
+  }else kp.innerHTML=`<div><span>No hi ha dades de pluja ${({dia:"d'aquest dia",mes:"d'aquest mes",any:"d'aquest any"})[mode]}.</span></div>`;
+  $('np').textContent=(mode!=='dia'?`Barra clara: total ${mode==='mes'?'del mes':"de l'any"}. Barra intensa: fins al ${dl}. `:'')+(pi.some(i=>i.part)?'* Falten dies de dades. ':'');
+  last.p=pi.length?{items:pi,unit:'mm',lo:0,hi:Math.max(mode==='dia'?5:20,...pi.map(i=>Math.max(i.v,i.tot)))*1.1,mode:'bars',sy}:null;
   draw();
 }
 function draw(){for(const [k,id] of [['t','gt'],['p','gp']]){const s=$(id);if(last[k])chart(s,last[k]);else s.innerHTML=''}}
