@@ -35,14 +35,14 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .fig>svg{position:absolute;inset:0;width:100%;height:100%}
 .note{color:var(--mute);font-size:14px;margin:8px 0 0}
 .peu{color:var(--mute);font-size:14px}.peu li{margin:4px 0}
-#estat{color:var(--mute);font-size:14px;margin-top:10px;min-height:1.5em}
+#estat{color:var(--mute);font-size:14px;margin-top:10px}#estat:empty{display:none}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 </head>
 <body>
 <header class="band" style="padding-bottom:0">
   <h1 id="titol">Vallfogona de Ripollès</h1>
-  <p class="sub" id="subtitol">Temperatura i pluja comparades amb el mateix dia d'altres anys</p>
+  <p class="sub" id="subtitol" hidden>Temperatura i pluja comparades amb el mateix dia d'altres anys</p>
   <div class="ctl">
     <button id="ant" aria-label="Dia anterior">←</button>
     <input type="date" id="data" aria-label="Dia">
@@ -50,7 +50,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
     <button id="avui" aria-pressed="true">Avui</button>
     <div id="escala" role="group" aria-label="Escala de temps"><button data-m="dia" aria-pressed="true">Dia</button><button data-m="mes" aria-pressed="false">Mes</button><button data-m="any" aria-pressed="false">Any</button></div>
   </div>
-  <div id="estat">Carregant dades…</div>
+  <div id="estat"></div>
 </header>
 <main class="band" style="padding-top:0">
   <div class="grid">
@@ -240,7 +240,7 @@ $('avui').addEventListener('click',()=>go(TODAY));
 $('data').addEventListener('change',e=>go(e.target.value));
 load().then(()=>{
   $('data').min=firstDate;$('data').max=TODAY;
-  $('estat').textContent=lastHour?`Última dada: ${llarg(lastHour.t.slice(0,10))} a les ${lastHour.t.slice(11,16)}`:`Última dada: ${llarg(lastDate)} (només història)`;
+  $('estat').textContent='';
   render();
 }).catch(e=>{$('estat').textContent='Error carregant les dades: '+e.message});
 }
